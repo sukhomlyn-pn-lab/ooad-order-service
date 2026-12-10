@@ -1,0 +1,33 @@
+services:
+  # A fake SMTP server with a web UI: every letter the app sends shows up at http://localhost:8025
+  mailpit:
+    image: axllent/mailpit:v1.21
+    ports:
+      - "8025:8025"   # web UI
+      - "1025:1025"   # SMTP
+
+  # docker compose up app   -> builds (tests included) and runs the demo; then open http://localhost:8025
+  app:
+    build: .
+    depends_on: [mailpit]
+    environment:
+      SMTP_HOST: mailpit
+      SMTP_PORT: "1025"
+      MAIL_FROM: shop@flower-store.local
+
+  # docker compose run --rm test   -> all tests, including the SMTP integration test against Mailpit
+  test:
+    image: maven:3.9-eclipse-temurin-21
+    working_dir: /app
+    depends_on: [mailpit]
+    volumes:
+      - .:/app
+      - maven-cache:/root/.m2
+    environment:
+      SMTP_HOST: mailpit
+      SMTP_PORT: "1025"
+      MAILPIT_URL: http://mailpit:8025
+    command: mvn -B verify
+
+volumes:
+  maven-cache:
